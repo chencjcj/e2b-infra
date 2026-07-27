@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.0](https://github.com/chencjcj/e2b-infra/compare/client-proxy-v0.0.1...client-proxy-v0.1.0) (2026-07-27)
+
+
+### Features
+
+* Adding client-proxy and clickhouse to e2b-artifacts ([#3210](https://github.com/chencjcj/e2b-infra/issues/3210)) ([5686d88](https://github.com/chencjcj/e2b-infra/commit/5686d881e4c5c8a1712a5bd09a74b198172701b3))
+
+
+### Bug Fixes
+
+* added changelog file to trigger client-proxy buld ([#3268](https://github.com/chencjcj/e2b-infra/issues/3268)) ([70b0ee9](https://github.com/chencjcj/e2b-infra/commit/70b0ee9c05022003564e0bf3fd081ac836527d73))
+* correct 3 CVES ([#3218](https://github.com/chencjcj/e2b-infra/issues/3218)) ([076823b](https://github.com/chencjcj/e2b-infra/commit/076823bc5cbffb9f8c04670c886562445e50ead7))
+* push client-proxy, dashboard-api, and docker-reverse-proxy image… ([#2953](https://github.com/chencjcj/e2b-infra/issues/2953)) ([1d930ee](https://github.com/chencjcj/e2b-infra/commit/1d930ee60fd74b3ad1d5c167165b1005baa471fe))
+* reset artifacts ([#3259](https://github.com/chencjcj/e2b-infra/issues/3259)) ([93f7eb5](https://github.com/chencjcj/e2b-infra/commit/93f7eb57ce66fb72607bc0f3c1c40358a3c46c8a))
+
 ## 0.0.1 (2026-07-11)
 
 
