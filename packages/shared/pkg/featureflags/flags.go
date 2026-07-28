@@ -249,6 +249,15 @@ func envdTimeoutFallbackMs() int {
 	return int(d.Milliseconds())
 }
 
+func hugePagesMaxUsagePercentageFallback() int {
+	v, err := env.GetEnvAsInt("HUGEPAGES_MAX_USAGE_PERCENTAGE", 80)
+	if err != nil {
+		return 80
+	}
+
+	return v
+}
+
 type IntFlag struct {
 	name     string
 	fallback int
@@ -275,7 +284,10 @@ func NewIntFlag(name string, fallback int) IntFlag {
 }
 
 var (
-	MaxSandboxesPerNode = NewIntFlag("max-sandboxes-per-node", 200)
+	// MaxSandboxesPerNode caps concurrently running sandboxes on a node. 0 (the
+	// default) disables the cap, leaving density bounded by the hugepage pool via
+	// HugePagesMaxUsagePercentage.
+	MaxSandboxesPerNode = NewIntFlag("max-sandboxes-per-node", 0)
 	// The LD keys keep the legacy "gcloud-" prefix, but the limits apply to uploads on all storage providers.
 	StorageConcurrentUploadLimit  = NewIntFlag("gcloud-concurrent-upload-limit", 8)
 	StorageMaxUploadTasks         = NewIntFlag("gcloud-max-tasks", 16)
@@ -292,6 +304,14 @@ var (
 	// timeout from guest RAM; a positive value pins it.
 	GuestSyncTimeoutMs            = NewIntFlag("guest-sync-timeout-milliseconds", 0)
 	MaxCacheWriterConcurrencyFlag = NewIntFlag("max-cache-writer-concurrency", 10)
+
+	// HugePagesMaxUsagePercentage is the hugepage pool utilization above which a
+	// node stops accepting new sandboxes. Guest RAM is faulted in on demand, so a
+	// node's capacity is bounded by its pool rather than by the RAM its sandboxes
+	// nominally declare. The headroom is reserved for running sandboxes to fault
+	// in further pages: exhausting the pool SIGBUSes the faulting VM. Non-positive
+	// disables the check. Falls back to the HUGEPAGES_MAX_USAGE_PERCENTAGE env var.
+	HugePagesMaxUsagePercentage = NewIntFlag("hugepages-max-usage-percentage", hugePagesMaxUsagePercentageFallback())
 
 	// BuildCacheMaxUsagePercentage the maximum percentage of the cache disk storage
 	// that can be used before the cache starts evicting items.

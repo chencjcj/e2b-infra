@@ -136,13 +136,16 @@ func (s *Server) Create(ctx context.Context, req *orchestrator.SandboxCreateRequ
 		}
 	}
 
+	// A non-positive limit disables the count cap; density is bounded by the
+	// hugepage pool via the placement algorithm instead.
 	maxRunningSandboxesPerNode := s.featureFlags.IntFlag(ctx, featureflags.MaxSandboxesPerNode)
+	if maxRunningSandboxesPerNode > 0 {
+		runningSandboxes := s.sandboxFactory.Sandboxes.Count()
+		if runningSandboxes >= maxRunningSandboxesPerNode {
+			telemetry.ReportEvent(ctx, "max number of running sandboxes reached")
 
-	runningSandboxes := s.sandboxFactory.Sandboxes.Count()
-	if runningSandboxes >= maxRunningSandboxesPerNode {
-		telemetry.ReportEvent(ctx, "max number of running sandboxes reached")
-
-		return nil, status.Errorf(codes.ResourceExhausted, "max number of running sandboxes on node reached (%d), please retry", maxRunningSandboxesPerNode)
+			return nil, status.Errorf(codes.ResourceExhausted, "max number of running sandboxes on node reached (%d), please retry", maxRunningSandboxesPerNode)
+		}
 	}
 
 	// Check if we've reached the max number of starting instances on this node
