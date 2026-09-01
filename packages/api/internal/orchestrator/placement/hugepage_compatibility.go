@@ -2,33 +2,18 @@ package placement
 
 import (
 	"github.com/e2b-dev/infra/packages/api/internal/orchestrator/nodemanager"
+	"github.com/e2b-dev/infra/packages/shared/pkg/machineinfo"
 )
 
-// isNodeHugePagesAvailable checks if a node's hugepage pool has room for another sandbox.
-// Returns true if:
-// - Node has no hugepage pool (runs sandboxes on 4 KiB pages)
-// - Pool usage is below maxUsagePercentage (non-positive disables the check)
-//
-// Guest RAM is faulted in on demand, so capacity is bounded by pool usage rather
-// than by the RAM sandboxes nominally declare. The headroom above the threshold is
-// reserved for running sandboxes: faulting against an exhausted pool delivers
-// SIGBUS to Firecracker, killing that sandbox.
+// isNodeHugePagesAvailable checks if a node's hugepage pool has room for another
+// sandbox. See machineinfo.HasHugePagesHeadroom for the rules.
 func isNodeHugePagesAvailable(node *nodemanager.Node, maxUsagePercentage int) bool {
-	if maxUsagePercentage <= 0 {
-		return true
-	}
-
 	metrics := node.Metrics()
-	if metrics.HugePagesTotal == 0 {
-		return true
-	}
 
-	// Reserved pages are committed to an in-flight fault but not yet faulted;
-	// counting them prevents a burst of placements from double-counting free pages.
-	used := metrics.HugePagesUsed + metrics.HugePagesReserved
-	if used >= metrics.HugePagesTotal {
-		return false
-	}
-
-	return used*100 < metrics.HugePagesTotal*uint64(maxUsagePercentage)
+	return machineinfo.HasHugePagesHeadroom(machineinfo.HugePagePool{
+		Total:     metrics.HugePagesTotal,
+		Used:      metrics.HugePagesUsed,
+		Reserved:  metrics.HugePagesReserved,
+		SizeBytes: metrics.HugePageSizeBytes,
+	}, maxUsagePercentage)
 }

@@ -94,6 +94,12 @@ func (b *BestOfK) UpdateConfig(config BestOfKConfig) {
 	b.config = config
 }
 
+// hasHugePagesHeadroom lets PlaceSandbox vet a preferred node, which bypasses
+// chooseNode.
+func (b *BestOfK) hasHugePagesHeadroom(node *nodemanager.Node) bool {
+	return isNodeHugePagesAvailable(node, b.getConfig().HugePagesMaxUsagePercentage)
+}
+
 // chooseNode selects the best node for placing a VM with the given quota
 func (b *BestOfK) chooseNode(_ context.Context, nodes []*nodemanager.Node, excludedNodes map[string]struct{}, resources nodemanager.SandboxResources, buildMachineInfo machineinfo.MachineInfo, filterByLabels bool, requiredLabels []string) (bestNode *nodemanager.Node, err error) {
 	// Fix the config, we want to dynamically update it

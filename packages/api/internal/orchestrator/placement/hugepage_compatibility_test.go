@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/e2b-dev/infra/packages/api/internal/api"
 	"github.com/e2b-dev/infra/packages/api/internal/orchestrator/nodemanager"
@@ -155,4 +156,78 @@ func TestChooseNodeAllNodesHugePageSaturated(t *testing.T) {
 
 	assert.Nil(t, chosen)
 	assert.ErrorAs(t, err, &FailedToPlaceSandboxError{})
+}
+
+// TestNodeWithoutMetricsSampleIsAvailable pins the fail-open choice for a node
+// that has registered but not yet reported host metrics.
+func TestNodeWithoutMetricsSampleIsAvailable(t *testing.T) {
+	t.Parallel()
+
+	node := nodemanager.NewTestNode("cold", api.NodeStatusReady, 0, 8,
+		nodemanager.WithoutHugePagesSample())
+
+	assert.True(t, isNodeHugePagesAvailable(node, 80))
+}
+
+// TestPreferredNodeWithoutHugePagesHeadroomIsNotPinned covers the resume path,
+// where a preferred node bypasses chooseNode and its filters.
+func TestPreferredNodeWithoutHugePagesHeadroomIsNotPinned(t *testing.T) {
+	t.Parallel()
+
+	saturated := nodemanager.NewTestNode("saturated", api.NodeStatusReady, 0, 64,
+		nodemanager.WithHugePages(1000, 950, 0))
+	healthy := nodemanager.NewTestNode("healthy", api.NodeStatusReady, 0, 64,
+		nodemanager.WithHugePages(1000, 100, 0))
+	healthy.SetSandboxClient(&nodemanager.MockSandboxClientCustom{
+		CreateFunc: func() error { return nil },
+	})
+
+	algorithm := NewBestOfK(BestOfKConfig{R: 4, K: 3, Alpha: 0.5, HugePagesMaxUsagePercentage: 80})
+
+	result, err := PlaceSandbox(
+		t.Context(),
+		algorithm,
+		[]*nodemanager.Node{saturated, healthy},
+		saturated, // e.g. the node a snapshot was taken on
+		testSbxRequest("sbx-resume"),
+		machineinfo.MachineInfo{},
+		false,
+		nil,
+	)
+
+	require.NoError(t, err)
+	require.NotNil(t, result.Node)
+	assert.Equal(t, healthy.ID, result.Node.ID, "a saturated preferred node must be dropped")
+}
+
+// TestPreferredNodeWithHugePagesHeadroomIsStillPinned guards against the check
+// above turning into a blanket loss of resume locality.
+func TestPreferredNodeWithHugePagesHeadroomIsStillPinned(t *testing.T) {
+	t.Parallel()
+
+	preferred := nodemanager.NewTestNode("preferred", api.NodeStatusReady, 60, 64,
+		nodemanager.WithHugePages(1000, 100, 0))
+	preferred.SetSandboxClient(&nodemanager.MockSandboxClientCustom{
+		CreateFunc: func() error { return nil },
+	})
+	// Scores far better, so only the preference can explain choosing `preferred`.
+	idle := nodemanager.NewTestNode("idle", api.NodeStatusReady, 0, 64,
+		nodemanager.WithHugePages(1000, 10, 0))
+
+	algorithm := NewBestOfK(BestOfKConfig{R: 4, K: 3, Alpha: 0.5, HugePagesMaxUsagePercentage: 80})
+
+	result, err := PlaceSandbox(
+		t.Context(),
+		algorithm,
+		[]*nodemanager.Node{preferred, idle},
+		preferred,
+		testSbxRequest("sbx-resume-2"),
+		machineinfo.MachineInfo{},
+		false,
+		nil,
+	)
+
+	require.NoError(t, err)
+	require.NotNil(t, result.Node)
+	assert.Equal(t, preferred.ID, result.Node.ID)
 }
