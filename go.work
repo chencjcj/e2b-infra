@@ -13,6 +13,7 @@ use (
 	./packages/nomad-nodepool-apm
 	./packages/orchestrator
 	./packages/shared
+	./packages/warmup-service
 
 	./tests/integration
 )

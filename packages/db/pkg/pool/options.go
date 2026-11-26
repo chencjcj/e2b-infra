@@ -1,6 +1,7 @@
 package pool
 
 import (
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/e2b-dev/infra/packages/db/pkg/retry"
@@ -25,5 +26,13 @@ func WithMinIdle(minIdle int32) Option {
 func WithRetryConfig(opts ...retry.Option) Option {
 	return func(_ *pgxpool.Config, cfg *retry.Config) {
 		cfg.Apply(opts...)
+	}
+}
+
+// WithExecQueryMode disables prepared statement caching by using exec mode.
+// Useful for PgBouncer transaction pooling and environments where prepared statements are not stable per connection.
+func WithExecQueryMode() Option {
+	return func(config *pgxpool.Config, _ *retry.Config) {
+		config.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeExec
 	}
 }

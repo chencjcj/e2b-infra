@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  warmup-service:
+    build:
+      # context: repo root (relative to compose file dir). Run from repo root.
+      context: ../..
+      dockerfile: packages/warmup-service/Dockerfile
+    image: mp-bp-cn-shanghai.cr.volces.com/e2b/warmup-service:v1.0
+    container_name: warmup-service
+    # Optional: create .env in this directory or use: docker-compose --env-file .env -f ... up
+    ports:
+      - "8080:8080"
+    environment:
+      REDIS_URL: "${REDIS_URL:-redis://localhost:6379}"
+      REDIS_CLUSTER_URL: "${REDIS_CLUSTER_URL:-}"
+
+      E2B_API_URL: "${E2B_API_URL:-https://api.e2b.dev}"
+      E2B_API_KEY: "${E2B_API_KEY:-}"
+
+      POSTGRES_CONNECTION_STRING: "${POSTGRES_CONNECTION_STRING:-}"
+
+      WARMUP_TEMPLATES: "${WARMUP_TEMPLATES:-}"
+      WARMUP_DEFAULT_POOL_SIZE: "${WARMUP_DEFAULT_POOL_SIZE:-10}"
+      WARMUP_KEEP_ALIVE_DURATION: "${WARMUP_KEEP_ALIVE_DURATION:-1h}"
+      WARMUP_REFRESH_INTERVAL: "${WARMUP_REFRESH_INTERVAL:-5m}"
+      WARMUP_REPLENISH_INTERVAL: "${WARMUP_REPLENISH_INTERVAL:-30s}"
+
+      WARMUP_SERVICE_LISTEN_ADDRESS: ":8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s

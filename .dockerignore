@@ -4,6 +4,8 @@
 # Allow files and directories
 !/packages/api
 !/packages/shared
+!/packages/db
+!/packages/warmup-service
 !go.work
 !go.work.sum
 
